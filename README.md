@@ -1,25 +1,32 @@
 # Noita eye messages
 
-[How the cipher was solved](solution.md)
+[How to solve it](solution.md) · [Seed calculation](MATH.md) · [Game code](GAME.md)
 
-Read each triangle of three eyes as a base-5 number. Center, up, right, down and left correspond to 0 through 4.
+The nine messages use the same 83-card deck. Six opening triangles give enough information to calculate the shuffle seed, `234899046`, without trying seeds. The other three openings tell us how to round the random numbers.
 
-Start each message with a deck numbered 0 to 82. Shuffle it using Fisher–Yates with a Park–Miller seed of `234899046`. This is the only seed that puts the nine opening symbols in positions 74–82, which encode the digits 1–9.
+The deck changes after every character. Move the last card into the selected slot, split the deck into 41 and 42 cards, then interleave the halves starting with the longer one. Reset the deck at the start of each message.
 
-For each triangle, find its number in the deck. Its position gives the character in `ALPHABET`. Insert the last card at that position, then split the deck into 41 and 42 cards. Interleave the halves starting with the 42-card half.
+## Run it
 
-## Verification
+From this directory, with Python 3.9 or later and no extra packages, run
 
 ```sh
-python noita_eyes.py --recover --verify
+python direct.py
 ```
 
-This recovers the seed, prints all nine messages and re-encrypts them to check all 3,108 eyes. Requires Python 3.9+ with no dependencies.
+This recovers the seed from [the eye rows](eyes.txt), prints the nine messages and encrypts them again. It checks all 3,108 eyes and 86 row breaks. To read the ciphertext directly from the tested Windows build and compare all 150 packed integers, run
 
-Add `--exe "path/to/noita.exe"` to check the 150 packed values against the supported game build. Run `python rediscover.py` to derive the shuffle from the repeated pattern in West 1.
+```sh
+python direct.py --game "path/to/Noita"
+```
 
-<details open>
-<summary>Read the nine decrypted messages</summary>
+For a second check, `python solve.py --verbose` tests 45 deck rules using repeated patterns alone to select the update. Only one matches all four copies of the same passage.
+
+For the [interactive walkthrough](trace.html), download the HTML file and open it locally. It works offline.
+
+## The nine messages
+
+This keeps the wording in the game. The fourth message also has one trailing space, preserved in [messages.txt](messages.txt).
 
 1. What is more valuable gold or the knowledge to make gold? The knowledge to make gold, of course.
 
@@ -39,11 +46,11 @@ Add `--exe "path/to/noita.exe"` to check the 150 packed values against the suppo
 
 9. If our God has no ears, how can our God hear? We must give our ears to our God, so that our God hear the truth.
 
-</details>
-
 ## Credits
 
 - Seed `234899046` and the nine-opening match first published by Chase Brower ([camelCase12/noita-brief](https://github.com/camelCase12/noita-brief), 13 Dec 2026)
 - [Patterns and cipher research](https://github.com/Lymm37/eye-messages/wiki) by the silmä community, especially Lymm, Pyry, Toboter and CodeWarrior0
 - [Eye transcoder](https://gist.github.com/Xkeeper0/a6eda18571ef889be291822c400cc6c8) by Xkeeper0
 - Further research by [ngraham20](https://github.com/ngraham20/NoitaCryptographyResearch), [hansborr](https://github.com/hansborr/noita-eye-puzzle-scratchpad), [trapperl](https://github.com/trapperl/noita-eye-puzzle), [lamia-zamia](https://github.com/lamia-zamia/Noita_eyes) and [mvelzel](https://github.com/mvelzel/eye-vibe)
+
+We found the deck update through a [larger search](https://github.com/Amon0x/noita-eyes/blob/11bc46166c338c6fc1317f52d4651b2c62e25184/solution.md). The shorter derivation here came afterwards. The west and east message order suggests the interleave, but we don't know whether the developers intended that clue.

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noita • Six openings</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#101719;color:#f4f1e7;max-width:860px;font:16px/1.53 system-ui,sans-serif;padding:42px 18px 70px}
+h1,h2{font:normal clamp(27px,4.2vw,40px)/1.14 Georgia,serif;margin:8px 0 14px}h1{font-size:clamp(36px,6.8vw,60px)}
+h3,small{font:600 12px/1.5 system-ui,sans-serif;color:#95cfbe;letter-spacing:1px;text-transform:uppercase}
+p{color:#bdcbcb;margin:12px 0 18px}section{border-top:1px solid #3c494b;margin-top:27px;padding-top:22px}
+b,code,summary,a{color:#ffc480}summary{cursor:pointer}pre,code,.grid,.deck,.proof{font-family:Consolas,monospace}
+pre{overflow:auto;font-size:14px}article,details{background:#192528;border:1px solid #2b3b40;border-radius:8px;padding:12px 16px;margin:12px 0}
+.grid,.deck{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;text-align:center}
+.grid span,.deck span{border-radius:4px;background:#213234;color:#a6e0cb;padding:7px 0}
+.grid span.muted{background:none;color:#b8c2c6;border:1px dashed #516062}
+.grid i{display:block;color:#a7b3b8;font:11px system-ui;margin-bottom:4px}
+.deck span:nth-child(odd){background:#263c49;color:#abd5f8}
+.proof{font-size:clamp(12px,2.4vw,16px);display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:baseline}
+.proof code{white-space:pre;text-align:center}
+button{color:#d5e0dc;font:inherit;cursor:pointer;background:transparent;border-radius:5px;border:1px solid #4d6061;padding:7px 12px}
+button[aria-pressed=true]{background:#ffc480;color:#161c20;border-color:#ffc480}button:hover,button:focus-visible{outline:2px solid #95cfbe}
+#buttons{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0 10px}
+#prefix{font:clamp(18px,3.8vw,29px) Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#out{list-style:none;padding:0}#out li{padding:10px 0;border-top:1px solid #324145;overflow-wrap:anywhere;white-space:pre-wrap}
+#blocks{font:clamp(12px,2.8vw,17px)/1.7 Consolas,monospace;color:#c5d5d6}
+#seed{font-size:1.55em}#status{color:#95cfbe}
+#cards{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:10px 0;font:clamp(12px,2.6vw,16px) Consolas,monospace;text-align:center}
+#cards span{background:#213234;border-radius:3px;padding:9px 0}#cards em{font-size:22px;color:#95cfbe;font-style:normal}
+@media(max-width:500px){body{padding:24px 12px}article,details{padding:10px}.grid,.deck{gap:2px}.grid span,.deck span{font-size:14px}.proof{gap:4px}.proof code{letter-spacing:-.3px}}
+</style>
+<main>
+<small>Noita &nbsp; / &nbsp; Eye messages</small>
+<h1>Six openings give the seed</h1>
+<p>Keep the first three messages aside. Use only the first triangle of each of the other six to recover the shuffle. Then predict the missing three.</p>
+<div class="grid" id="headers"></div>
+<p>The eye placement code uses the Park–Miller generator. Two Lua scripts shuffle backwards. Suppose the messages start with numbers 1 to 9 at the end of one shuffled alphabet. A backwards shuffle locks those slots in reverse order.</p>
+<article><small>First six swaps, counted from zero</small><pre id="indices"></pre>
+<small>Recovered state before the first draw</small><div><b id="seed"></b></div></article>
+<details><summary>How the six equations work</summary>
+<p>Write each random draw as a fraction of 2³¹ − 1. Each row below is a linear combination of the six fractions that has to be an integer. The generator alone gives these coefficients. The six swap indices bound each sum tightly enough to leave one integer.</p>
+<pre id="proof"></pre>
+<p>Multiply those six integers by the weights below and add. This gives the first state exactly. Undo one generator step to get the seed.</p><pre id="formula"></pre>
+<p>The page checks the coefficients and both rounding bounds with integer arithmetic. The Python script direct.py derives the coefficients from scratch.</p></details>
+<p>Both rounding rules fit those six cards. See how each predicts the three we set aside.</p>
+<div class="proof" id="guess"></div>
+<p><button id="show">Reveal the three openings</button></p>
+<section><small>02 &nbsp; / &nbsp; The map</small>
+<h2>Four in the west, five in the east</h2>
+<p>Place the western messages first, followed by the eastern ones. Select either order to compare them.</p>
+<div class="deck" id="places"></div><div id="buttons"><button id="geo">West then east</button><button id="mix">Message order</button></div>
+<p id="maptext"></p>
+<p>The same operation on 83 cards puts the last 42 cards in the odd slots and the first 41 in the even slots, counting from 1. This is a possible clue. The game doesn't say to use it.</p>
+</section>
+<section><small>03 &nbsp; / &nbsp; The missing move</small>
+<h2>Why the second period matters</h2>
+<p>Every message has cards 66 and 5 after its opening. They start in slots 55 and 69. The interleave takes 55 to 27 and 69 to 55. Interleave again and the second card lands on the same punctuation as the first.</p>
+<p>Try moving the bottom card before each interleave. The display uses the recovered alphabet. A dot in the middle of a cell represents a space. Unassigned slots show ∗.</p>
+<div id="options"><button id="none">No move</button> <button id="after">Insert after</button> <button id="before">Insert before</button></div>
+<article>
+<small>Card → slot → character</small><div id="cards"></div>
+<div id="prefix"></div></article>
+<p>The same repeat pattern appears four times. If it represents the same phrase, all four readings should agree. This check compares the slot numbers before assigning letters.</p>
+<article><div id="blocks"></div><div id="status" aria-live="polite"></div></article>
+<details id="nine"><summary>Read the nine messages with this rule</summary><ul id="out"></ul></details>
+</section>
+<p>Based on the <a href="https://github.com/Lymm37/eye-messages/wiki">silmä community's work</a> and <a href="https://github.com/camelCase12/noita-brief">Chase Brower's opening match</a>. See <a href="solution.md">the guide</a> for assumptions, code and exact round-trip checks.</p>
+</main>
+<script>
+"use strict";
+const raw="E1\n201013223304041130232114313033004024000\n032041220001422242122220110003201341113\n310221044000200104040144142033022034241\n231313130031132120142231331441341441211\n014003212114130041110100241241004031001\n040331432341122101010040120412442442402\n13331220330103113111211210322314\n1310424224130304110203123204313\n\nW1\n311013223304041130232114313033004024004\n032041220001422242122220110003201341101\n020201044000104044040144142033022034131\n111213130001102020142231331441341441401\n212223303244000243231110221231031022043\n403431401222111340210301413341221330132\n02414221422203024200123212402323201403\n3101322112130203222200422310313224113\n\nE2\n121013223304041130232114313033004024004\n132041220001422242122220110003201341132\n302013230044210143001214140311024104223\n102441113222231403330130231010322441422\n014113030144102020311114241034232132112\n141120120040103022122402040000103221040\n001132210042231043242013103010200300221\n020142240312031330231000103310441201422\n034201043101100200124\n131402022020141322311\n\nW2\n301014304231111130103200114211142042144\n132041002441200222141013240022220120402\n110120210044012022014100202130013243312\n401130112010322313431422313213031100003\n143110223024224201021223142200103111223\n203401230041222213132220230242140211440\n122201000012143101233312010224203221\n011010101321231103032030241320322030\n\nE3\n221014304000100302220231222232144144211\n332041002222431341003242000010220042431\n313223312120134004141302310001231043130\n020020140002021212311100003112220110032\n140214222023042001214241211223104010034\n003021031300212210310000312332003240422\n001240241020232043043031224131312301142\n232311130211021020222341412113240321230\n001030124221224033003211024213133231001\n410210103300432031412111422330403400041\n04124012304\n0423010104\n\nW3\n111014304044023101033232120113240032023\n432041002342120301441212222401420211130\n033031134224144111303003142234042131112\n431413200210141202112431230203111430021\n103133214200230011143034143033110122120\n101132211120442310131321231020311022200\n120120123130011024014133021023002220044\n210312220001440122003232142141332131220\n120224022234203033120244040200\n002121100141102242103402411442\n\nE4\n101014304000100000010213233120142133003\n232041002222431212430430300110203421130\n101004223210034300144214224022200300022\n303411022313202403302030222441142010141\n143234300120242230110301302001040030130\n012332401341341302441301412412222303322\n212222143130302013102113102230003103232\n432331411032403200122103112431440120231\n12202423010131123221303\n3421210220100323034034\n\nW4\n301014304000100000010213233120140040002\n232041002222431212430430300110222113142\n211310214001032122241124300100131223313\n030221230132301430413420300032332421140\n040210240103202210243021012103012033232\n402211103132412102142440311122021431141\n204233241203302023301041204241012232101\n311140311421232122410240132440030221440\n224314114042121114140130\n020231000031000102140011\n\nE5\n111014304000100000010213233120143044133\n332041002222431212430430300110211112430\n101214223302024014144212222230212213233\n303411022401202041302002242420240341202\n014110114103111010240110204010013100130\n211211130110441211112403410122040041213\n102041041221134130133013243011042010221\n020203002240010120442311042111142031102\n131224220222041\n232442101331431\n";
+const $=id=>document.getElementById(id);
+function check(ok){if(!ok)throw Error("Check failed")}
+const blocks=raw.trim().split("\n\n").map(s=>s.split("\n"));
+const data=blocks.map(([name,...lines])=>{
+ const cards=[];
+ for(let i=0;i<lines.length;i+=2){
+  const u=lines[i],l=lines[i+1];
+  for(let j=0;j<u.length;j+=3){
+   cards.push(parseInt(u[j]+u[j+1]+l[j],5));
+   if(j+2<u.length) cards.push(parseInt(l[j+2]+l[j+1]+u[j+2],5));
+  }
+ }
+ return cards;
+});
+const headers=data.map(m=>m[0]);
+function paint(open){
+ $("headers").innerHTML=blocks.map(([name],i)=>'<span class="'+(i<3?"muted":"")+'"><i>'+name+'</i>'+(open||i>=3?headers[i]:"?")+'</span>').join("");
+}
+const M=2147483647n,A=16807n;
+const H=[[19, -2, -13, -17, 6, -6], [-11, 5, -17, -5, 5, 22], [-3, -16, -21, 6, -21, 11], [-13, -16, -6, 2, 25, -21], [6, -23, 18, 10, 14, 20], [-15, -31, 11, -36, -3, 4]].map(row=>row.map(BigInt));
+const W=[60180615, -27214271, 3958695, -22361559, 25936334, -18016853].map(BigInt);
+const sum=list=>list.reduce((x,y)=>x+y,0n);
+const J=headers.slice(-6).reverse().map(BigInt);
+const I=J.map((v,k)=>82n-BigInt(k));
+const D=I.reduce((x,i)=>x*2n*i*(i+1n),1n);
+const rhs=H.map((row,k)=>{
+ check(sum(row.map((a,i)=>a*A**BigInt(i)))%M===0n);
+ check(sum(H.map((r,j)=>r[k]*W[j]))===(k===0?M:0n));
+ const bounds=[0,1].map(mode=>{
+  const pairs=row.map((c,t)=>{
+   const i=I[t],j=J[t];
+   const p=mode?c*(2n*j-1n)*(D/(2n*i)):c*j*(D/(i+1n));
+   const q=mode?c*(2n*j+1n)*(D/(2n*i)):c*(j+1n)*(D/(i+1n));
+   return p<q?[p,q]:[q,p];
+  });
+  return [sum(pairs.map(p=>p[0])),sum(pairs.map(p=>p[1]))];
+ });
+ const lo=bounds[0][0]<bounds[1][0]?bounds[0][0]:bounds[1][0];
+ const hi=bounds[0][1]>bounds[1][1]?bounds[0][1]:bounds[1][1];
+ const rounded=hi/D-(hi<0n&&hi%D!==0n?1n:0n);
+ check(lo<=D*rounded && lo>D*(rounded-1n));
+ return rounded;
+});
+const state=sum(W.map((w,i)=>w*rhs[i]));
+function pow(a,n){let t=1n;while(n){if(n%2n)t=t*a%M;n/=2n;a=a*a%M}return t}
+const seed=state*pow(A,M-2n)%M;
+check(seed*A%M===state);
+function shuffle(near){
+ let s=seed,d=Array.from({length:83},(_,i)=>i);
+ for(let i=82;i>0;i--){
+  s=A*s%M;
+  const j=Number(near?(BigInt(i)*s+M/2n)/M:BigInt(i+1)*s/M);
+  if(i>=77)check(BigInt(j)===J[82-i]);
+  [d[i],d[j]]=[d[j],d[i]];
+ }
+ return d;
+}
+const floor=shuffle(false),round=shuffle(true);
+function report(open){
+ paint(open);
+ $("guess").innerHTML=[["Floor",floor.slice(-9,-6)],["Nearest",round.slice(-9,-6)],["Actual",open?headers.slice(0,3):["?","?","?"]]].map(([label,seq])=>"<span>"+label+"</span><code>"+seq.join("   ")+"</code><span>"+(open&&label!=="Actual"?seq.filter((s,i)=>s===headers[i]).length+"/3":"")+"</span>").join("");
+ $("show").textContent=open?"Cover the three openings":"Reveal the three openings";
+}
+let revealed=false;
+$("show").onclick=()=>report(revealed=!revealed);
+$("indices").textContent=I.join("  ")+"\n"+J.join("  ");
+$("seed").textContent=String(seed);
+$("proof").textContent=H.map((r,k)=>r.map(v=>String(v).padStart(3)).join(" ")+"  →  "+rhs[k]).join("\n");
+$("formula").textContent=W.map((w,i)=>w+" × "+rhs[i]).join("\n")+" \nSum = "+state;
+report(false);
+function packet(mixed){
+ const src=blocks.map(b=>b[0]),geo=[...src.filter(x=>x[0]==="W"),...src.filter(x=>x[0]==="E")];
+ $("places").innerHTML=(mixed?src:geo).map((c,i)=>'<span style="color:'+(c[0]==="W"?"#ffd696;background:#463524":"#abd5f8;background:#263c49")+'">'+c+'</span>').join("");
+ $("geo").setAttribute("aria-pressed",!mixed);$("mix").setAttribute("aria-pressed",mixed);
+ $("maptext").textContent=mixed?"Take one east, then one west. The extra east message stays last.":"The game assigns odd IDs to the west and even IDs to the east, numbering from zero.";
+}
+$("geo").onclick=()=>packet(false);$("mix").onclick=()=>packet(true);packet(false);
+const abc="zyxwvutsrqponmlkjihgfedcba., "+"∗".repeat(4)+"?"+"∗".repeat(13)+"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+function view(mode){
+ for(const name of ["none","after","before"])$(name).setAttribute("aria-pressed",name===mode);
+ const slots=data.map(row=>{
+  let d=round.slice();
+  return row.map(c=>{
+   const p=d.indexOf(c);
+   if(mode!=="none")d.splice(p+Number(mode==="after"),0,d.pop());
+   d=d.map((_,j)=>d[j%2===0?41+j/2:(j-1)/2]);
+   return p;
+  })
+ });
+ const text=s=>s.map(p=>abc[p]).join("");
+ $("cards").innerHTML=slots[0].slice(0,8).map((p,i)=>"<span>"+data[0][i]+"<br>↓<br>"+(p+1)+"<br><em>"+(p===28?"·":abc[p])+"</em></span>").join("");
+ $("prefix").textContent=text(slots[0].slice(0,24));
+ const ranges=[[1,34],[1,64],[2,39],[2,74]],parts=ranges.map(([m,j])=>slots[m].slice(j,j+18));
+ $("blocks").innerHTML=parts.map((p,i)=>"<div>"+blocks[ranges[i][0]][0]+" +"+ranges[i][1]+" &nbsp; "+text(p).replaceAll(" ","·")+"</div>").join("");
+ const distinct=new Set(parts.map(p=>p.join(","))).size;
+ $("status").textContent=distinct===1?"All four readings match.":distinct+" different readings.";
+ $("out").innerHTML=slots.map(m=>"<li>"+text(m)+"</li>").join("");
+ return slots;
+}
+for(const opt of ["none","after","before"])$(opt).onclick=()=>view(opt);
+view("none");
+</script></html>

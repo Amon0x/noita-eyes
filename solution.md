@@ -1,12 +1,6 @@
-# How the eye messages were solved
+# Solving the eyes from six openings
 
-The useful question was whether two parts of West 1 would decrypt to the same 18 characters. We could test that without knowing a single word.
-
-The [silmä community](https://github.com/Lymm37/eye-messages/wiki) had already worked out how to read the eyes in triangles, found the repeated patterns and proposed an 83-card deck cipher. [Chase Brower](https://github.com/camelCase12/noita-brief) first published the seed `234899046` and the match for all nine openings on 13 December 2026. What was missing was how the deck changed after each character.
-
-## What the openings gave us
-
-Reading the triangles as base-5 numbers gives 83 distinct symbols, numbered 0 through 82. Here are the first few from three messages.
+The first three messages start like this.
 
 ```text
 E1   50  66  5  48  62  13  75  29  24  61
@@ -14,110 +8,142 @@ W1   80  66  5  48  62  13  75  29  24  61
 E2   36  66  5  48  62  13  75  29  24  61
 ```
 
-Only the first number changes. In fact the next 24 are identical. If the messages were numbered 1 through 9 and each started with the same deck, the first triangle of each message would tell us where to look for nine cards.
+Only the first number changes. In fact, the next 24 are identical. The [community's guess](https://github.com/Lymm37/eye-messages/wiki/Message-Starts) was that the messages might be numbered. If so, the first triangle of each message gives us one character we already know.
 
-We tested several random number generators and shuffles. The first search required the openings to be in order and missed. The [next search](search/hset.cu) relaxed that to nine cards anywhere within ten consecutive positions, allowing wraparound. That put the Park–Miller seed above on a [list of 24 candidates](search/openings.log) for one shuffle variant.
+## Reading the triangles
 
-Here are the last nine slots of a descending Fisher–Yates shuffle with that seed, compared with the first triangles in order from E1, W1, E2, W2 through E5.
-
-```text
-Expected     50 80 36 76 63 34 27 77 33
-Floor        51 80 36 76 63 34 27 77 33
-Nearest      50 80 36 76 63 34 27 77 33
-```
-
-The difference was how a random draw became a swap index. The GPU search used `floor((i+1) * state / 2^31)`. Using `round(i * state / 2147483647)` gave all nine. Each draw updates `state = (16807 * state) % 2147483647`.
-
-The final verifier recovers the seed much faster. A descending shuffle fixes positions 82 through 74 in its first nine swaps. Those swaps have to use indices `33 77 27 34 63 76 36 27 50`. Each one narrows the possible generator states. Only one nonzero seed satisfies all nine under this model.
-
-## Testing a rule without guessing the words
-
-These are the two stretches of West 1 used in the search. Positions start at zero and include the opening triangle.
+Number the eye directions from 0 to 4 in the order center, up, right, down, left. Take the staggered rows in pairs.
 
 ```text
-35–52   54 20 14 21 70 47 44 48 42 19 48 13 47 19 49 44 26 59
-65–82    6 33 25 64 81 68 46 17 36 13 17 21 68 13  9 46 67 57
+a b f
+ c e d
 ```
 
-Give the first distinct number in each row the label A, the next B and so on. Reuse a label when a number repeats. Both rows give `ABCDEFGHIJHKFJLGMN`. This is one of the [isomorphs documented by the community](https://github.com/Lymm37/eye-messages/wiki/Isomorphs-%28Gap-Patterns%29).
+Read `abc` and `def` as base-5 numbers. For example, E1 begins with `200` and `231`, giving 50 and 66. For each triangle orientation, only one of the six vertex orders gives the full range 0–82 without gaps. [inscriptions.py](inscriptions.py) checks this.
 
-In the deck model, the **card** is the number we see and the **slot** is the character. Two copies of a phrase can produce different card numbers because the deck has changed. But they should still select exactly the same slots.
+Think of those 83 numbers as labels on cards. The card you see is the ciphertext. Its position in the deck, called its slot, gives the character. Every message starts with the same shuffled deck.
 
-That gave us a test for any proposed update rule.
+## Getting the seed
 
-1. Start West 1 with the shuffled deck.
-2. Find each triangle's card, record its slot and apply the proposed rule. Keep going through the whole prefix, including the message number.
-3. Compare the 18 slots starting at 35 with the 18 starting at 65.
-
-Simple swaps and moving the selected card to a fixed spot didn't work. We tried pairs of operations such as moving or reversing cards, followed by a fixed rearrangement of the deck. One family sent slot `i` to `(a*i + b) % 83`. This covers rotations and interleaving the two halves, among other shuffles.
-
-## The search result
-
-The [original C++ search](search/gram.cpp) tried 313,740 pairs of operations. It used the shared message openings to discard pairs that moved the common cards inconsistently. That left 18,902 pairs and roughly 129 million combinations with the fixed rearrangements. Candidates that started missing the repeat were cut short.
-
-The first hit in the [original log](search/gramb.log) was
+Here are the first cards in the order the game stores the messages.
 
 ```text
-18/18 labels=70  3(0,81) + 3(0,82) + aff2,1
+ E1 W1 E2 | W2 E3 W3 E4 W4 E5
+ 50 80 36 | 76 63 34 27 77 33
 ```
 
-There were 11 hits. Comparing their effects for every selected slot and every card position shows that all 11 describe the same operation. For a selected slot `p`, the first hit means
+Assume the alphabet ends in `0123456789`. Then the cards for 1 through 9 must occupy the last nine slots. **Set the first three openings aside.**
 
-1. Reverse the cards from `p` through 81.
-2. Reverse the cards from `p` through 82.
-3. Send each position `i` to `(2*i + 1) % 83`.
+The [game code](GAME.md) offers two leads. The routine that places the eyes uses the Park–Miller generator. Two Lua scripts use a backwards Fisher–Yates shuffle. Start with cards 0 through 82 in order and try combining those two ingredients.
 
-To see what the reversals do, take the last five cards and select A.
+A backwards shuffle fills the last slot first. Card 33 must go there, then 77 must go into the next slot, and so on. None of the six cards has moved before its turn, so we know the first six swaps.
 
 ```text
-A B C D E
-D C B A E
-E A B C D
+Slot to fill     82  81  80  79  78  77
+Swap with        33  77  27  34  63  76
 ```
 
-That's just inserting the last card at the selected slot. The final formula puts the original positions 41–82 in the even slots and 0–40 in the odd slots. So the whole update is two lines of Python.
+Each swap tells us roughly how big a random draw was. For instance, the first was about 33/82. The draws are related by a known formula, so we can combine those rough measurements into six equations with exact integer answers.
+
+This is the part that takes some math. [The derivation](MATH.md) shows how lattice reduction finds the equations and how to check them with ordinary arithmetic. Solving gives the first generated state `873322936`. Undoing one generator step gives **`234899046`**, the seed [Chase Brower first published](https://github.com/camelCase12/noita-brief).
+
+Both common ways to convert a draw into an index fit the six swaps. Now predict the three openings we set aside.
+
+| Index for a draw x at slot i | E1 | W1 | E2 |
+| --- | ---: | ---: | ---: |
+| Floor of (i + 1) × x | 51 | 80 | 36 |
+| Nearest integer to i × x | 50 | 80 | 36 |
+| Actual | 50 | 80 | 36 |
+
+Nearest rounding wins. Here is the full initial shuffle in Python.
+
+```python
+d = list(range(83))
+s = 234899046
+for i in range(82, 0, -1):
+    s = 16807 * s % 2147483647
+    j = round(i * s / 2147483647)
+    d[i], d[j] = d[j], d[i]
+```
+
+## A possible hint in the map
+
+The game puts four messages in the west and five in the east. Write out the western group first, then put the messages back in numerical order.
+
+```text
+West then east   W1 W2 W3 W4 | E1 E2 E3 E4 E5
+Message order    E1 W1 E2 W2 E3 W3 E4 W4 E5
+```
+
+That's a perfect interleave starting with the longer half. Try it on 83 cards. Split after 41 and take one card from the second half, one from the first, and so on.
+
+**Count slots from 1 for the next example.** Slots 1, 2 and 3 go to 2, 4 and 6. Slots 42 and 43 go to 1 and 3. In other words, double the slot number modulo 83, counting zero as the last slot.
+
+## Why the last card moves
+
+Every message starts with a different card followed by **66 and 5**. Suppose the line starts with a number, a period and a space. Also suppose that the move before each interleave only affects cards from the selected slot to the end. The numbers 1–9 occupy slots 75–83, so that first move leaves both 66 and 5 alone.
+
+| Card | Starting slot | After the first interleave |
+| --- | ---: | ---: |
+| 66 | 55 | 27 |
+| 5 | 69 | 55 |
+
+Slot 27 is a plausible place for a period, right after 26 letters. You can even work backwards from that guess. For a shuffle that multiplies each slot by a constant, `55 × a ≡ 27 (mod 83)` gives `a = 2`.
+
+Now card 5 is exactly where 66 started. Interleaving again would put it in slot 27 too. Every message would begin with two periods.
+
+Moving a single card between the selected slot and the end shifts any card in between by at most one place. That leaves three possibilities for card 5.
+
+| Slot before the next interleave | Slot afterwards | Reading |
+| ---: | ---: | --- |
+| 54 | 25 | A letter |
+| 55 | 27 | Another period |
+| 56 | 29 | Room for a space |
+
+To get a different separator, card 5 has to shift one slot towards the end. Taking the last card and inserting it at the selected slot does exactly that.
+
+Inserting it just **after** the selected card would also work here. The first difference comes at the eighth character of E1. One gives `1. What ` and the other gives `1. WhatN`. There’s a way to settle this before reading any English.
+
+## Four copies of the same pattern
+
+Look for repeated symbols with the same spacing, even when the numbers themselves change. Among patterns that appear twice without overlap in each of two messages, one has the most links between repeated symbols. Both scripts find it directly in the eyes.
+
+```text
+Pattern    A.....BCD.ED.BE.CA
+W1         offsets 34 and 64
+E2         offsets 39 and 74
+```
+
+Each letter marks a repeated card. Each dot stands for a card that appears only once in that stretch. Offsets start at zero and include the message number.
+
+If these are four copies of the same phrase, all four should select identical slots. Inserting after gives four different sequences. **Inserting before gives the same 18 slots every time.** The phrase turns out to be `he knowledge to cr`.
+
+[solve.py](solve.py) also checks this without assuming where the period and space go. For the move, it tries doing nothing or using either end of the deck to insert, extract, swap or reverse. For the deal, it tries leaving the deck alone, interleaving with either half first, or undoing either interleave. Only one of the 45 combinations passes. [affine.py](affine.py) keeps the punctuation guess and [derives the deal](MATH.md#finding-the-deal-without-the-map) without using the map analogy.
+
+## Reading the alphabet
+
+Slot 29 is the most frequent. It works as a space. Slot 27 comes after each message number and ends every line once trailing spaces are ignored. It works as a period. Place capitals immediately before the digits and try the first 26 slots in both directions.
+
+```text
+Forward   1. Wszg rh nliv ezofzyov
+Reverse   1. What is more valuable
+```
+
+The scripts choose the direction in which E occurs more often than V. Of the remaining two punctuation marks, one appears exactly once in every message, between the question and its answer. The other reads as a comma. Only 40 slots occur, so some of the original alphabet remains unknown.
+
+| Slot, counting from 1 | Python index | Character |
+| --- | --- | --- |
+| 1–26 | 0–25 | `zyxwvutsrqponmlkjihgfedcba` |
+| 27, 28, 29 | 26, 27, 28 | Period, comma, space |
+| 34 | 33 | Question mark |
+| 48–73 | 47–72 | `ABCDEFGHIJKLMNOPQRSTUVWXYZ` |
+| 74–83 | 73–82 | `0123456789` |
+
+To encrypt, look up each character's slot and output the card in that slot. For either direction, update the deck after every character, including the message number. In Python, with zero-based index `p`, the update is
 
 ```python
 d.insert(p, d.pop())
 d[::2], d[1::2] = d[41:], d[:41]
 ```
 
-## Why the first hit still used 70 slots
-
-The search code sorted the endpoints of every reversal. When `p = 82`, it interpreted “82 through 81” as “81 through 82” and swapped the last two cards. Inserting the last card back into its own slot should leave it alone before the interleave.
-
-That case happens on the very first character of message 9. West 1 couldn't catch it. Fixing it brought the number of distinct slots across the nine messages down from 70 to 40.
-
-## Reading the slots
-
-The first 25 slots of East 1 were
-
-```text
-74 26 28 69 18 25 6 28 17 7 28 13 11 8 21 28 4 25 14 5 25 24 14 21 28
-```
-
-Try reading slots 0–25 as lowercase letters in reverse alphabetical order. Leave everything else as a number.
-
-```text
-[74][26][28][69]hat[28]is[28]more[28]valuable[28]
-```
-
-That gives a space at 28 and W at 69. The numbered openings give 1–9 at 74–82. With the punctuation and capitals filled in, the line starts `1. What is more valuable `. The West 1 repeat turns out to be `e knowledge to cre`.
-
-The same rule matched other predicted repeats in 23/23, 32/32 and 29/29 positions. Re-encrypting [all nine messages](README.md) reproduced all 3,108 eyes, 86 row breaks and 150 packed integers in the tested executable. Even the space after the last period in West 2 matters. The texts only use 40 slots, so they can't tell us the entire original alphabet.
-
-## Reproduce it
-
-Run these from the repository root with Python 3.9 or later. No packages are needed.
-
-```sh
-python rediscover.py
-python search/replay.py
-python noita_eyes.py --recover --verify
-```
-
-- [rediscover.py](rediscover.py) runs a smaller search from the eye rows alone. It tries eight card operations and 6,806 rearrangements of the form above. Only last-card insertion with `a=2, b=1` passes the West 1 test.
-- [search/replay.py](search/replay.py) checks the saved hits, compares the two rounding rules and reproduces the 70-to-40 change.
-- [noita_eyes.py](noita_eyes.py) recovers the seed, prints the messages and encrypts them again. Add `--exe "path/to/noita.exe"` to check the packed game data directly.
-
-The [original search files and build commands](search/README.md) are included for anyone who wants to run the broader search.
+Start a fresh shuffled deck for each message. Keep the deck when a row wraps. Encrypting [the nine texts](messages.txt) reproduces the original eyes, line breaks and packed game data.
