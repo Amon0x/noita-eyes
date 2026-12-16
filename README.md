@@ -1,5 +1,7 @@
 # Noita eye messages
 
+[How the cipher was solved](solution.md)
+
 Read each triangle of three eyes as a base-5 number. Center, up, right, down and left correspond to 0 through 4.
 
 Start each message with a deck numbered 0 to 82. Shuffle it using Fisher–Yates with a Park–Miller seed of `234899046`. This is the only seed that puts the nine opening symbols in positions 74–82, which encode the digits 1–9.
